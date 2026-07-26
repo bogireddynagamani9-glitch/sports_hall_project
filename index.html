@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en" ng-app="sportsHallApp" ng-controller="MainController as vm">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sports Hall Booking Portal | ServiceNow Service Portal</title>
+
+<!-- Bootstrap 5 -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
+<!-- Font Awesome 6 -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+<!-- Google Font -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<!-- Custom Styles -->
+<link href="style.css" rel="stylesheet">
+</head>
+<body ng-class="{'no-scroll': vm.currentView === 'login' || vm.currentView === 'signup' || vm.ticketBooking || vm.selectedKbArticle}">
+
+<!-- ======================= TOAST CONTAINER ======================= -->
+<div class="toast-container">
+  <div class="toast-card" ng-repeat="t in vm.toasts" ng-class="t.type">
+    <i class="fa-solid" ng-class="{'fa-circle-check': t.type==='success', 'fa-circle-xmark': t.type==='error', 'fa-circle-info': t.type==='info', 'fa-triangle-exclamation': t.type==='warning'}"></i>
+    <div class="toast-text">
+      <strong>{{t.title}}</strong>
+      <span>{{t.message}}</span>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= E-TICKET PASS MODAL ======================= -->
+<div class="ticket-modal-overlay" ng-if="vm.ticketBooking" ng-click="vm.closeTicket()">
+  <div class="ticket-card glass-card fade-in" ng-click="$event.stopPropagation()">
+    <button class="ticket-close-btn" ng-click="vm.closeTicket()"><i class="fa-solid fa-xmark"></i></button>
+    <div class="ticket-header">
+      <div class="brand-icon small"><i class="fa-solid fa-volleyball"></i></div>
+      <div>
+        <h4>Sports Hall Entry Pass</h4>
+        <span>ServiceNow Service Portal &bull; Official Ticket</span>
+      </div>
+      <span class="ticket-badge-verified"><i class="fa-solid fa-circle-check"></i> VERIFIED PASS</span>
+    </div>
+
+    <div class="ticket-body">
+      <div class="ticket-qr-section">
+        <!-- SVG QR Code Simulation -->
+        <svg class="qr-svg" viewBox="0 0 100 100" width="120" height="120">
+          <rect width="100" height="100" fill="#ffffff" rx="6"/>
+          <!-- Position Detection Patterns -->
+          <rect x="8" y="8" width="28" height="28" fill="#0b0e17"/>
+          <rect x="12" y="12" width="20" height="20" fill="#ffffff"/>
+          <rect x="16" y="16" width="12" height="12" fill="#6d5dfc"/>
+
+          <rect x="64" y="8" width="28" height="28" fill="#0b0e17"/>
+          <rect x="68" y="12" width="20" height="20" fill="#ffffff"/>
+          <rect x="72" y="16" width="12" height="12" fill="#6d5dfc"/>
+
+          <rect x="8" y="64" width="28" height="28" fill="#0b0e17"/>
+          <rect x="12" y="68" width="20" height="20" fill="#ffffff"/>
+          <rect x="16" y="72" width="12" height="12" fill="#6d5dfc"/>
+
+          <!-- Random Data Dots -->
+          <rect x="42" y="12" width="6" height="6" fill="#0b0e17"/>
+          <rect x="52" y="18" width="6" height="6" fill="#0b0e17"/>
+          <rect x="42" y="28" width="10" height="6" fill="#6d5dfc"/>
+          <rect x="12" y="42" width="6" height="10" fill="#0b0e17"/>
+          <rect x="24" y="46" width="14" height="6" fill="#0b0e17"/>
+          <rect x="44" y="44" width="12" height="12" fill="#6d5dfc"/>
+          <rect x="62" y="42" width="8" height="8" fill="#0b0e17"/>
+          <rect x="76" y="46" width="14" height="6" fill="#0b0e17"/>
+          <rect x="42" y="64" width="6" height="12" fill="#0b0e17"/>
+          <rect x="52" y="74" width="14" height="6" fill="#6d5dfc"/>
+          <rect x="72" y="66" width="8" height="8" fill="#0b0e17"/>
+          <rect x="84" y="76" width="6" height="14" fill="#0b0e17"/>
+        </svg>
+        <span class="mono ticket-id-tag">{{vm.ticketBooking.bookingId}}</span>
+      </div>
+
+      <div class="ticket-info-grid">
+        <div class="ticket-field">
+          <label><i class="fa-solid fa-user"></i> Primary Guest</label>
+          <strong>{{vm.ticketBooking.userName}}</strong>
+        </div>
+        <div class="ticket-field">
+          <label><i class="fa-solid fa-basketball"></i> Facility / Court</label>
+          <strong>{{vm.ticketBooking.courtName}}</strong>
+        </div>
+        <div class="ticket-field">
+          <label><i class="fa-solid fa-calendar"></i> Date</label>
+          <strong>{{vm.ticketBooking.date}}</strong>
+        </div>
+        <div class="ticket-field">
+          <label><i class="fa-solid fa-clock"></i> Time Slot</label>
+          <strong>{{vm.ticketBooking.timeLabel}}</strong>
+        </div>
+        <div class="ticket-field">
+          <label><i class="fa-solid fa-users"></i> Players</label>
+          <strong>{{vm.ticketBooking.players}} Players</strong>
+        </div>
+        <div class="ticket-field">
+          <label><i class="fa-solid fa-indian-rupee-sign"></i> Total Paid</label>
+          <strong class="ticket-price">₹{{vm.ticketBooking.totalCost}}</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="ticket-equipment-strip" ng-if="vm.ticketBooking.equipmentList && vm.ticketBooking.equipmentList.length">
+      <span><i class="fa-solid fa-boxes-packing"></i> Included Equipment:</span>
+      <div class="eq-tags">
+        <span class="eq-tag" ng-repeat="eq in vm.ticketBooking.equipmentList"><i class="fa-solid fa-check"></i> {{eq}}</span>
+      </div>
+    </div>
+
+    <div class="ticket-barcode-wrap">
+      <svg class="barcode-svg" viewBox="0 0 200 40">
+        <rect x="0" y="0" width="4" height="40" fill="#ffffff"/>
+        <rect x="6" y="0" width="2" height="40" fill="#ffffff"/>
+        <rect x="12" y="0" width="8" height="40" fill="#ffffff"/>
+        <rect x="24" y="0" width="4" height="40" fill="#ffffff"/>
+        <rect x="32" y="0" width="6" height="40" fill="#ffffff"/>
+        <rect x="42" y="0" width="2" height="40" fill="#ffffff"/>
+        <rect x="48" y="0" width="10" height="40" fill="#ffffff"/>
+        <rect x="62" y="0" width="4" height="40" fill="#ffffff"/>
+        <rect x="70" y="0" width="6" height="40" fill="#ffffff"/>
+        <rect x="80" y="0" width="2" height="40" fill="#ffffff"/>
+        <rect x="86" y="0" width="8" height="40" fill="#ffffff"/>
+        <rect x="98" y="0" width="4" height="40" fill="#ffffff"/>
+        <rect x="106" y="0" width="10" height="40" fill="#ffffff"/>
+        <rect x="120" y="0" width="2" height="40" fill="#ffffff"/>
+        <rect x="126" y="0" width="6" height="40" fill="#ffffff"/>
+        <rect x="136" y="0" width="8" height="40" fill="#ffffff"/>
+        <rect x="148" y="0" width="4" height="40" fill="#ffffff"/>
+        <rect x="156" y="0" width="2" height="40" fill="#ffffff"/>
+        <rect x="162" y="0" width="10" height="40" fill="#ffffff"/>
+        <rect x="176" y="0" width="4" height="40" fill="#ffffff"/>
+        <rect x="184" y="0" width="6" height="40" fill="#ffffff"/>
+        <rect x="194" y="0" width="4" height="40" fill="#ffffff"/>
+      </svg>
+      <span class="mono small">* Present this pass at reception *</span>
+    </div>
+
+    <div class="ticket-actions no-print">
+      <button class="btn-secondary" ng-click="vm.closeTicket()"><i class="fa-solid fa-xmark"></i> Close</button>
+      <button class="btn-gradient" ng-click="vm.printTicket()"><i class="fa-solid fa-print"></i> Print Entry Pass</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= KB ARTICLE MODAL ======================= -->
+<div class="ticket-modal-overlay" ng-if="vm.selectedKbArticle" ng-click="vm.closeKbArticle()">
+  <div class="glass-panel kb-modal-card fade-in" ng-click="$event.stopPropagation()">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <span class="status-badge status-approved"><i class="fa-solid" ng-class="vm.selectedKbArticle.icon"></i> {{vm.selectedKbArticle.category}}</span>
+      <button class="ticket-close-btn" ng-click="vm.closeKbArticle()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <h3>{{vm.selectedKbArticle.title}}</h3>
+    <p class="text-muted small"><i class="fa-solid fa-clock"></i> {{vm.selectedKbArticle.readTime}} &bull; ServiceNow Knowledge Article {{vm.selectedKbArticle.id}}</p>
+    <hr class="glass-divider">
+    <div class="kb-article-body">
+      <p>{{vm.selectedKbArticle.content}}</p>
+    </div>
+    <div class="mt-4 text-end">
+      <button class="btn-gradient" ng-click="vm.closeKbArticle()"><i class="fa-solid fa-check"></i> Got It</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= LOGIN PAGE ======================= -->
+<div class="auth-wrapper" ng-if="vm.currentView === 'login'">
+  <div class="auth-bg-orb orb1"></div>
+  <div class="auth-bg-orb orb2"></div>
+  <div class="auth-bg-orb orb3"></div>
+
+  <div class="glass-card auth-card">
+    <div class="brand-block">
+      <div class="brand-icon"><i class="fa-solid fa-volleyball"></i></div>
+      <h1>Sports Hall Booking</h1>
+      <p class="brand-sub"><i class="fa-solid fa-cloud"></i> ServiceNow Service Portal</p>
+    </div>
+
+    <!-- Quick Demo Login Switcher -->
+    <div class="quick-demo-bar mb-3">
+      <span class="quick-demo-label"><i class="fa-solid fa-bolt text-warning"></i> Quick Demo Login:</span>
+      <div class="quick-demo-chips">
+        <button type="button" class="demo-chip admin" ng-click="vm.quickLogin('admin')">
+          <i class="fa-solid fa-user-shield"></i> Admin
+        </button>
+        <button type="button" class="demo-chip user" ng-click="vm.quickLogin('user', 'alex@example.com')">
+          <i class="fa-solid fa-user"></i> Alex (User 1)
+        </button>
+        <button type="button" class="demo-chip user" ng-click="vm.quickLogin('user', 'sarah@example.com')">
+          <i class="fa-solid fa-user"></i> Sarah (User 2)
+        </button>
+      </div>
+    </div>
+
+    <div class="role-toggle">
+      <button type="button" ng-class="{active: vm.loginRole === 'user'}" ng-click="vm.setLoginRole('user')">
+        <i class="fa-solid fa-user"></i> User
+      </button>
+      <button type="button" ng-class="{active: vm.loginRole === 'admin'}" ng-click="vm.setLoginRole('admin')">
+        <i class="fa-solid fa-user-shield"></i> Administrator
+      </button>
+    </div>
+
+    <form name="loginForm" ng-submit="vm.login()" novalidate>
+      <div class="form-floating-group">
+        <label><i class="fa-solid fa-envelope"></i> Email Address</label>
+        <input type="email" class="form-control" ng-model="vm.loginData.email" placeholder="Enter your email" required>
+      </div>
+      <div class="form-floating-group">
+        <label><i class="fa-solid fa-lock"></i> Password</label>
+        <input type="password" class="form-control" ng-model="vm.loginData.password" placeholder="Enter your password" required>
+      </div>
+
+      <div class="alert-inline error" ng-if="vm.loginError"><i class="fa-solid fa-circle-exclamation"></i> {{vm.loginError}}</div>
+
+      <button type="submit" class="btn-gradient w-100">
+        <i class="fa-solid fa-right-to-bracket"></i> Login
+      </button>
+
+      <div class="admin-hint" ng-if="vm.loginRole === 'admin'">
+        <i class="fa-solid fa-shield-halved"></i> Administrator access only &mdash; sign up disabled for admin role.
+      </div>
+
+      <div class="switch-auth" ng-if="vm.loginRole === 'user'">
+        Don't have an account?
+        <a href="" ng-click="vm.goTo('signup')">Sign Up</a>
+      </div>
+    </form>
+
+    <div class="demo-creds" ng-if="vm.loginRole === 'admin'">
+      <span><i class="fa-solid fa-key"></i> Demo Admin Credentials</span>
+      <code>admin@sportshall.com / admin123</code>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= SIGNUP PAGE ======================= -->
+<div class="auth-wrapper" ng-if="vm.currentView === 'signup'">
+  <div class="auth-bg-orb orb1"></div>
+  <div class="auth-bg-orb orb2"></div>
+  <div class="auth-bg-orb orb3"></div>
+
+  <div class="glass-card auth-card">
+    <div class="brand-block">
+      <div class="brand-icon"><i class="fa-solid fa-user-plus"></i></div>
+      <h1>Create Account</h1>
+      <p class="brand-sub">Register as a User to start booking courts</p>
+    </div>
+
+    <form name="signupForm" ng-submit="vm.signup()" novalidate>
+      <div class="form-floating-group">
+        <label><i class="fa-solid fa-id-card"></i> Full Name</label>
+        <input type="text" class="form-control" ng-model="vm.signupData.fullName" placeholder="Enter full name" required>
+      </div>
+      <div class="form-floating-group">
+        <label><i class="fa-solid fa-envelope"></i> Email Address</label>
+        <input type="email" class="form-control" ng-model="vm.signupData.email" placeholder="Enter your email" required>
+      </div>
+      <div class="form-floating-group">
+        <label><i class="fa-solid fa-lock"></i> Password</label>
+        <input type="password" class="form-control" ng-model="vm.signupData.password" placeholder="Create a password" required>
+      </div>
+      <div class="form-floating-group">
+        <label><i class="fa-solid fa-lock"></i> Confirm Password</label>
+        <input type="password" class="form-control" ng-model="vm.signupData.confirmPassword" placeholder="Confirm your password" required>
+      </div>
+
+      <div class="alert-inline error" ng-if="vm.signupError"><i class="fa-solid fa-circle-exclamation"></i> {{vm.signupError}}</div>
+
+      <button type="submit" class="btn-gradient w-100">
+        <i class="fa-solid fa-user-plus"></i> Sign Up
+      </button>
+
+      <div class="switch-auth">
+        Already have an account?
+        <a href="" ng-click="vm.goTo('login')">Login</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ======================= APP SHELL (User & Admin) ======================= -->
+<div class="app-shell" ng-if="vm.session && (vm.currentView !== 'login' && vm.currentView !== 'signup')">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon small"><i class="fa-solid fa-volleyball"></i></div>
+      <div>
+        <h5>Sports Hall</h5>
+        <span>Service Portal</span>
+      </div>
+    </div>
+
+    <div class="sidebar-user" ng-click="vm.goTo('profile')" title="Edit Profile">
+      <div class="avatar"><i class="fa-solid" ng-class="vm.session.role === 'admin' ? 'fa-user-shield' : 'fa-user'"></i></div>
+      <div class="flex-grow-1">
+        <strong>{{vm.session.fullName}}</strong>
+        <span>{{vm.session.role === 'admin' ? 'Administrator' : 'User'}}</span>
+      </div>
+      <i class="fa-solid fa-gear text-muted small"></i>
+    </div>
+
+    <!-- USER NAV -->
+    <nav class="sidebar-nav" ng-if="vm.session.role === 'user'">
+      <a href="" ng-click="vm.goTo('dashboard')" ng-class="{active: vm.currentView==='dashboard'}"><i class="fa-solid fa-house"></i> Dashboard</a>
+      <a href="" ng-click="vm.goTo('courts')" ng-class="{active: vm.currentView==='courts'}"><i class="fa-solid fa-basketball"></i> Reserve Court</a>
+      <a href="" ng-click="vm.goTo('myBookings')" ng-class="{active: vm.currentView==='myBookings'}"><i class="fa-solid fa-calendar-check"></i> My Bookings</a>
+      <a href="" ng-click="vm.goTo('kb')" ng-class="{active: vm.currentView==='kb'}"><i class="fa-solid fa-book"></i> Knowledge Base</a>
+      <a href="" ng-click="vm.goTo('notifications')" ng-class="{active: vm.currentView==='notifications'}">
+        <i class="fa-solid fa-bell"></i> Notifications
+        <span class="nav-badge" ng-if="vm.unreadNotificationsCount()">{{vm.unreadNotificationsCount()}}</span>
+      </a>
+      <a href="" ng-click="vm.goTo('profile')" ng-class="{active: vm.currentView==='profile'}"><i class="fa-solid fa-id-card"></i> My Profile</a>
+    </nav>
+
+    <!-- ADMIN NAV -->
+    <nav class="sidebar-nav" ng-if="vm.session.role === 'admin'">
+      <a href="" ng-click="vm.goTo('adminDashboard')" ng-class="{active: vm.currentView==='adminDashboard'}"><i class="fa-solid fa-gauge-high"></i> Dashboard</a>
+      <a href="" ng-click="vm.goTo('pendingApprovals')" ng-class="{active: vm.currentView==='pendingApprovals'}">
+        <i class="fa-solid fa-hourglass-half"></i> Pending Approvals
+        <span class="nav-badge" ng-if="vm.pendingBookings().length">{{vm.pendingBookings().length}}</span>
+      </a>
+      <a href="" ng-click="vm.goTo('approvedBookings')" ng-class="{active: vm.currentView==='approvedBookings'}"><i class="fa-solid fa-circle-check"></i> Approved Bookings</a>
+      <a href="" ng-click="vm.goTo('rejectedBookings')" ng-class="{active: vm.currentView==='rejectedBookings'}"><i class="fa-solid fa-circle-xmark"></i> Declined / Expired</a>
+      <a href="" ng-click="vm.goTo('reports')" ng-class="{active: vm.currentView==='reports'}"><i class="fa-solid fa-chart-pie"></i> Reports</a>
+      <a href="" ng-click="vm.goTo('manageCourts')" ng-class="{active: vm.currentView==='manageCourts'}"><i class="fa-solid fa-gears"></i> Manage Courts</a>
+      <a href="" ng-click="vm.goTo('scheduledJobs')" ng-class="{active: vm.currentView==='scheduledJobs'}"><i class="fa-solid fa-clock-rotate-left"></i> Scheduled Jobs</a>
+      <a href="" ng-click="vm.goTo('flowDesigner')" ng-class="{active: vm.currentView==='flowDesigner'}"><i class="fa-solid fa-diagram-project"></i> Flow Designer</a>
+      <a href="" ng-click="vm.goTo('kb')" ng-class="{active: vm.currentView==='kb'}"><i class="fa-solid fa-book"></i> Knowledge Base</a>
+    </nav>
+
+    <button class="logout-btn" ng-click="vm.logout()"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+
+    <!-- Topbar -->
+    <div class="topbar">
+      <div class="topbar-title">
+        <h4>{{vm.viewTitle()}}</h4>
+        <span>{{vm.viewSubtitle()}}</span>
+      </div>
+      <div class="topbar-right">
+        <div class="sn-instance-pill"><i class="fa-solid fa-server"></i> INSTANCE: sportshall.service-now.com</div>
+      </div>
+    </div>
+
+    <!-- ============ USER DASHBOARD ============ -->
+    <section ng-if="vm.currentView === 'dashboard'" class="fade-in">
+      <div class="welcome-banner">
+        <div>
+          <h3>Welcome back, {{vm.session.fullName.split(' ')[0]}} <i class="fa-solid fa-hand-wave wave-icon"></i></h3>
+          <p>Book your favorite sports court in just a few clicks with instant confirmation pass.</p>
+        </div>
+        <button class="btn-gradient" ng-click="vm.goTo('courts')"><i class="fa-solid fa-plus"></i> Reserve Court</button>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-icon blue"><i class="fa-solid fa-calendar-days"></i></div>
+          <div><h2>{{vm.myBookings().length}}</h2><span>Total Bookings</span></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon orange"><i class="fa-solid fa-hourglass-half"></i></div>
+          <div><h2>{{vm.countMyStatus('Pending')}}</h2><span>Pending</span></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon green"><i class="fa-solid fa-circle-check"></i></div>
+          <div><h2>{{vm.countMyStatus('Confirmed')}}</h2><span>Confirmed</span></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon red"><i class="fa-solid fa-circle-xmark"></i></div>
+          <div><h2>{{vm.countMyStatus('Rejected')}}</h2><span>Declined</span></div>
+        </div>
+      </div>
+
+      <h5 class="section-heading"><i class="fa-solid fa-basketball"></i> Featured Sports Courts</h5>
+      <div class="court-grid">
+        <div class="court-card" ng-repeat="court in vm.courts | filter:{enabled:true} | limitTo:4">
+          <div class="court-img" ng-style="{'background-image': 'url(' + court.image + ')'}">
+            <span class="court-price-tag">₹{{court.price}}/hr</span>
+          </div>
+          <div class="court-body">
+            <h6>{{court.name}}</h6>
+            <div class="court-meta"><i class="fa-solid fa-users"></i> {{court.capacity}} players</div>
+            <button class="btn-gradient-outline w-100" ng-click="vm.startBooking(court)">Book Now</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ COURT LIST ============ -->
+    <section ng-if="vm.currentView === 'courts'" class="fade-in">
+      <div class="court-grid">
+        <div class="court-card" ng-repeat="court in vm.courts | filter:{enabled:true}">
+          <div class="court-img" ng-style="{'background-image': 'url(' + court.image + ')'}">
+            <span class="court-price-tag">₹{{court.price}}/hr</span>
+          </div>
+          <div class="court-body">
+            <h6>{{court.name}}</h6>
+            <div class="court-meta"><i class="fa-solid fa-users"></i> Capacity: {{court.capacity}} players</div>
+            <p>{{court.description}}</p>
+            <button class="btn-gradient-outline w-100" ng-click="vm.startBooking(court)"><i class="fa-solid fa-calendar-plus"></i> Book Court</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ BOOKING FLOW ============ -->
+    <section ng-if="vm.currentView === 'booking'" class="fade-in">
+      <div class="glass-panel booking-panel">
+        <div class="booking-court-header">
+          <img ng-src="{{vm.bookingForm.court.image}}" alt="">
+          <div>
+            <h5>{{vm.bookingForm.court.name}}</h5>
+            <span><i class="fa-solid fa-users"></i> Max Capacity: {{vm.bookingForm.court.capacity}} &nbsp;|&nbsp; <i class="fa-solid fa-tag"></i> Rate: ₹{{vm.bookingForm.court.price}}/hr</span>
+          </div>
+        </div>
+
+        <div class="row g-3 mt-2">
+          <div class="col-md-6">
+            <label class="form-label-sm"><i class="fa-solid fa-calendar"></i> Booking Date</label>
+            <input type="date" class="form-control" ng-model="vm.bookingForm.date" ng-change="vm.refreshSlots()" min="{{vm.todayDate}}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label-sm"><i class="fa-solid fa-user-group"></i> Number of Players</label>
+            <input type="number" class="form-control" ng-model="vm.bookingForm.players" min="1" max="{{vm.bookingForm.court.capacity}}">
+          </div>
+          <div class="col-12">
+            <label class="form-label-sm"><i class="fa-solid fa-align-left"></i> Booking Purpose</label>
+            <input type="text" class="form-control" ng-model="vm.bookingForm.purpose" placeholder="e.g. Practice session, Friendly match, Tournament">
+          </div>
+        </div>
+
+        <!-- Equipment Add-ons Section -->
+        <div class="mt-4">
+          <label class="form-label-sm"><i class="fa-solid fa-boxes-packing"></i> Equipment & Facility Add-ons (Optional)</label>
+          <div class="equipment-grid">
+            <div class="equipment-card"
+                 ng-repeat="eq in vm.equipmentOptions"
+                 ng-class="{'selected': vm.bookingForm.selectedEquipment[eq.id]}"
+                 ng-click="vm.toggleEquipment(eq.id)">
+              <div class="eq-icon"><i class="fa-solid" ng-class="eq.icon"></i></div>
+              <div class="eq-details">
+                <strong>{{eq.name}}</strong>
+                <span>+₹{{eq.price}}</span>
+              </div>
+              <i class="fa-solid eq-checkbox" ng-class="vm.bookingForm.selectedEquipment[eq.id] ? 'fa-square-check' : 'fa-square'"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Slots Selection & Legend -->
+        <div class="slot-legend">
+          <span><i class="fa-solid fa-square legend-green"></i> Available</span>
+          <span><i class="fa-solid fa-square legend-orange"></i> Pending</span>
+          <span><i class="fa-solid fa-square legend-red"></i> Booked</span>
+          <span><i class="fa-solid fa-square legend-grey"></i> Past Slot</span>
+          <span><i class="fa-solid fa-square legend-selected"></i> Selected</span>
+        </div>
+
+        <div class="slot-grid" ng-if="vm.bookingForm.date">
+          <button type="button" class="slot-btn"
+                  ng-repeat="slot in vm.timeSlots"
+                  ng-class="vm.slotClass(slot)"
+                  ng-disabled="vm.slotStatus(slot) !== 'available'"
+                  ng-click="vm.selectSlot(slot)">
+            {{slot.label}}
+          </button>
+        </div>
+        <div class="empty-hint" ng-if="!vm.bookingForm.date"><i class="fa-solid fa-arrow-up"></i> Select a date to view time slot availability</div>
+
+        <div class="cost-breakdown" ng-if="vm.bookingForm.slot">
+          <h6><i class="fa-solid fa-receipt"></i> Booking Charges Breakdown</h6>
+          <div class="cost-row"><span>Base Court Rate</span><span>₹{{vm.costEstimate.base}}</span></div>
+          <div class="cost-row"><span>Peak Hour Surcharge (6-9 PM)</span><span>₹{{vm.costEstimate.peak}}</span></div>
+          <div class="cost-row"><span>Equipment & Facility Add-ons</span><span>₹{{vm.costEstimate.equipment}}</span></div>
+          <div class="cost-row total"><span>Total Estimated Charge</span><span>₹{{vm.costEstimate.total}}</span></div>
+        </div>
+
+        <div class="alert-inline error" ng-if="vm.bookingError"><i class="fa-solid fa-circle-exclamation"></i> {{vm.bookingError}}</div>
+
+        <div class="booking-actions">
+          <button class="btn-secondary" ng-click="vm.goTo('courts')"><i class="fa-solid fa-arrow-left"></i> Back</button>
+          <button class="btn-gradient" ng-click="vm.submitBooking()" ng-disabled="!vm.bookingForm.slot"><i class="fa-solid fa-check"></i> Confirm & Submit Booking</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ MY BOOKINGS ============ -->
+    <section ng-if="vm.currentView === 'myBookings'" class="fade-in">
+      <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div class="search-box">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" class="form-control" ng-model="vm.userSearch" placeholder="Search by Booking ID, court or date...">
+        </div>
+      </div>
+
+      <div class="table-card">
+        <table class="sn-table" ng-if="vm.myBookings().length">
+          <thead>
+            <tr><th>Booking ID</th><th>Court</th><th>Date</th><th>Time Slot</th><th>Cost</th><th>Status</th><th>Actions</th></tr>
+          </thead>
+          <tbody>
+            <tr ng-repeat="b in vm.myBookings() | orderBy:'-createdAt'">
+              <td class="mono">{{b.bookingId}}</td>
+              <td><strong>{{b.courtName}}</strong></td>
+              <td>{{b.date}}</td>
+              <td>{{b.timeLabel}}</td>
+              <td>₹{{b.totalCost}}</td>
+              <td><span class="status-badge" ng-class="vm.statusClass(b.status)">{{b.status}}</span></td>
+              <td class="table-actions">
+                <button class="btn-mini success" ng-if="b.status==='Confirmed'" ng-click="vm.openTicket(b)">
+                  <i class="fa-solid fa-qrcode"></i> Entry Pass
+                </button>
+                <button class="btn-mini danger" ng-if="b.status==='Pending' || b.status==='Confirmed'" ng-click="vm.cancelBooking(b)">
+                  <i class="fa-solid fa-ban"></i> Cancel
+                </button>
+                <span ng-if="b.status==='Cancelled'" class="mono small-note">Refund: ₹{{b.refund}}</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="empty-hint" ng-if="!vm.myBookings().length"><i class="fa-solid fa-inbox"></i> No court bookings found.</div>
+      </div>
+    </section>
+
+    <!-- ============ KNOWLEDGE BASE ============ -->
+    <section ng-if="vm.currentView === 'kb'" class="fade-in">
+      <div class="kb-grid">
+        <div class="glass-panel kb-card" ng-repeat="article in vm.kbArticles" ng-click="vm.openKbArticle(article)">
+          <div class="kb-icon"><i class="fa-solid" ng-class="article.icon"></i></div>
+          <span class="status-badge status-approved mb-2">{{article.category}}</span>
+          <h5>{{article.title}}</h5>
+          <p>{{article.summary}}</p>
+          <span class="kb-read-more"><i class="fa-solid fa-arrow-right"></i> Read Full Article</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ NOTIFICATIONS (user) ============ -->
+    <section ng-if="vm.currentView === 'notifications'" class="fade-in">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="section-heading m-0"><i class="fa-solid fa-bell"></i> Notification Inbox</h6>
+        <div class="d-flex gap-2" ng-if="vm.myNotifications().length">
+          <button class="btn-secondary btn-sm" ng-click="vm.markAllNotificationsRead()"><i class="fa-solid fa-check-double"></i> Mark All Read</button>
+          <button class="btn-secondary btn-sm" ng-click="vm.clearNotifications()"><i class="fa-solid fa-trash"></i> Clear Inbox</button>
+        </div>
+      </div>
+
+      <div class="notif-list">
+        <div class="notif-card" ng-repeat="n in vm.myNotifications() | orderBy:'-timestamp'" ng-class="{'unread': !n.read}">
+          <div class="notif-icon" ng-class="n.type"><i class="fa-solid fa-envelope"></i></div>
+          <div class="notif-body">
+            <strong>{{n.subject}}</strong>
+            <p>{{n.message}}</p>
+            <span class="notif-time">{{n.timestamp | date:'medium'}}</span>
+          </div>
+        </div>
+        <div class="empty-hint" ng-if="!vm.myNotifications().length"><i class="fa-solid fa-bell-slash"></i> Your notification inbox is empty.</div>
+      </div>
+    </section>
+
+    <!-- ============ USER PROFILE ============ -->
+    <section ng-if="vm.currentView === 'profile'" class="fade-in">
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <div class="glass-panel">
+            <h6 class="section-heading"><i class="fa-solid fa-user-gear"></i> Account Profile</h6>
+            <div class="alert-inline success" ng-if="vm.profileMsg"><i class="fa-solid fa-circle-check"></i> {{vm.profileMsg}}</div>
+            <div class="alert-inline error" ng-if="vm.profileErr"><i class="fa-solid fa-circle-exclamation"></i> {{vm.profileErr}}</div>
+
+            <div class="form-floating-group">
+              <label>Full Name</label>
+              <input type="text" class="form-control" ng-model="vm.profileForm.fullName">
+            </div>
+            <div class="form-floating-group">
+              <label>Email Address (Read-only)</label>
+              <input type="email" class="form-control" ng-model="vm.profileForm.email" disabled>
+            </div>
+            <div class="form-floating-group">
+              <label>Phone Number</label>
+              <input type="text" class="form-control" ng-model="vm.profileForm.phone" placeholder="+1 (555) 000-0000">
+            </div>
+            <div class="form-floating-group">
+              <label>Preferred Sport</label>
+              <select class="form-control" ng-model="vm.profileForm.sport">
+                <option value="Badminton">Badminton</option>
+                <option value="Basketball">Basketball</option>
+                <option value="Tennis">Tennis</option>
+                <option value="Squash">Squash</option>
+                <option value="Table Tennis">Table Tennis</option>
+                <option value="Futsal">Futsal</option>
+              </select>
+            </div>
+            <button class="btn-gradient mt-2" ng-click="vm.updateProfile()"><i class="fa-solid fa-floppy-disk"></i> Save Profile</button>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="glass-panel">
+            <h6 class="section-heading"><i class="fa-solid fa-lock"></i> Change Password</h6>
+            <div class="form-floating-group">
+              <label>New Password</label>
+              <input type="password" class="form-control" ng-model="vm.profileForm.newPassword" placeholder="Minimum 6 characters">
+            </div>
+            <div class="form-floating-group">
+              <label>Confirm New Password</label>
+              <input type="password" class="form-control" ng-model="vm.profileForm.confirmPassword" placeholder="Confirm new password">
+            </div>
+            <button class="btn-gradient mt-2" ng-click="vm.changePassword()"><i class="fa-solid fa-key"></i> Update Password</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ ADMIN DASHBOARD ============ -->
+    <section ng-if="vm.currentView === 'adminDashboard'" class="fade-in">
+      <div class="stat-grid">
+        <div class="stat-card"><div class="stat-icon blue"><i class="fa-solid fa-list-check"></i></div><div><h2>{{vm.bookings.length}}</h2><span>Total Bookings</span></div></div>
+        <div class="stat-card"><div class="stat-icon orange"><i class="fa-solid fa-hourglass-half"></i></div><div><h2>{{vm.countStatus('Pending')}}</h2><span>Pending</span></div></div>
+        <div class="stat-card"><div class="stat-icon green"><i class="fa-solid fa-circle-check"></i></div><div><h2>{{vm.countStatus('Confirmed')}}</h2><span>Confirmed</span></div></div>
+        <div class="stat-card"><div class="stat-icon red"><i class="fa-solid fa-circle-xmark"></i></div><div><h2>{{vm.countStatus('Rejected')}}</h2><span>Declined</span></div></div>
+        <div class="stat-card"><div class="stat-icon purple"><i class="fa-solid fa-indian-rupee-sign"></i></div><div><h2>₹{{vm.totalRevenue()}}</h2><span>Total Revenue</span></div></div>
+        <div class="stat-card"><div class="stat-icon teal"><i class="fa-solid fa-trophy"></i></div><div><h2>{{vm.popularCourt()}}</h2><span>Popular Court</span></div></div>
+      </div>
+
+      <h5 class="section-heading"><i class="fa-solid fa-hourglass-half"></i> Recent Pending Requests</h5>
+      <div class="table-card">
+        <table class="sn-table" ng-if="vm.pendingBookings().length">
+          <thead><tr><th>Booking ID</th><th>User</th><th>Court</th><th>Date</th><th>Time</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr ng-repeat="b in vm.pendingBookings() | orderBy:'-createdAt' | limitTo:5">
+              <td class="mono">{{b.bookingId}}</td><td>{{b.userName}}</td><td>{{b.courtName}}</td><td>{{b.date}}</td><td>{{b.timeLabel}}</td>
+              <td><span class="status-badge" ng-class="vm.statusClass(b.status)">{{b.status}}</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="empty-hint" ng-if="!vm.pendingBookings().length"><i class="fa-solid fa-circle-check"></i> No pending requests. All caught up!</div>
+      </div>
+    </section>
+
+    <!-- ============ PENDING APPROVALS ============ -->
+    <section ng-if="vm.currentView === 'pendingApprovals'" class="fade-in">
+      <div class="filter-bar mb-3">
+        <input type="text" class="form-control" ng-model="vm.adminSearch" placeholder="Search by ID, User, or Court...">
+      </div>
+
+      <div class="approval-grid" ng-if="vm.pendingBookings().length">
+        <div class="approval-card" ng-repeat="b in vm.pendingBookings() | orderBy:'-createdAt'">
+          <div class="approval-head">
+            <span class="mono">{{b.bookingId}}</span>
+            <span class="status-badge" ng-class="vm.statusClass(b.status)">{{b.status}}</span>
+          </div>
+          <h6><i class="fa-solid fa-user"></i> {{b.userName}} ({{b.userEmail}})</h6>
+          <div class="approval-detail"><i class="fa-solid fa-basketball"></i> {{b.courtName}}</div>
+          <div class="approval-detail"><i class="fa-solid fa-calendar"></i> {{b.date}} &nbsp; <i class="fa-solid fa-clock"></i> {{b.timeLabel}}</div>
+          <div class="approval-detail"><i class="fa-solid fa-users"></i> {{b.players}} players</div>
+          <div class="approval-detail"><i class="fa-solid fa-align-left"></i> {{b.purpose}}</div>
+          <div class="approval-detail cost"><i class="fa-solid fa-indian-rupee-sign"></i> ₹{{b.totalCost}}</div>
+          <div class="approval-actions">
+            <button class="btn-mini success" ng-click="vm.approveBooking(b)"><i class="fa-solid fa-check"></i> Approve</button>
+            <button class="btn-mini danger" ng-click="vm.rejectBooking(b)"><i class="fa-solid fa-xmark"></i> Reject</button>
+          </div>
+        </div>
+      </div>
+      <div class="empty-hint" ng-if="!vm.pendingBookings().length"><i class="fa-solid fa-circle-check"></i> No pending approval requests right now.</div>
+    </section>
+
+    <!-- ============ APPROVED BOOKINGS ============ -->
+    <section ng-if="vm.currentView === 'approvedBookings'" class="fade-in">
+      <div class="filter-bar mb-3">
+        <input type="text" class="form-control" ng-model="vm.adminSearch" placeholder="Search approved bookings...">
+      </div>
+
+      <div class="table-card">
+        <table class="sn-table" ng-if="vm.approvedAndConfirmedBookings().length">
+          <thead><tr><th>Booking ID</th><th>User</th><th>Court</th><th>Date</th><th>Time</th><th>Cost</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>
+            <tr ng-repeat="b in vm.approvedAndConfirmedBookings() | orderBy:'-createdAt'">
+              <td class="mono">{{b.bookingId}}</td><td>{{b.userName}}</td><td>{{b.courtName}}</td><td>{{b.date}}</td><td>{{b.timeLabel}}</td><td>₹{{b.totalCost}}</td>
+              <td><span class="status-badge" ng-class="vm.statusClass(b.status)">{{b.status}}</span></td>
+              <td class="table-actions">
+                <button class="btn-mini success" ng-click="vm.openTicket(b)"><i class="fa-solid fa-qrcode"></i> Entry Pass</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="empty-hint" ng-if="!vm.approvedAndConfirmedBookings().length"><i class="fa-solid fa-inbox"></i> No approved bookings.</div>
+      </div>
+    </section>
+
+    <!-- ============ REJECTED / EXPIRED BOOKINGS ============ -->
+    <section ng-if="vm.currentView === 'rejectedBookings'" class="fade-in">
+      <div class="table-card">
+        <table class="sn-table" ng-if="vm.rejectedBookingsList().length">
+          <thead><tr><th>Booking ID</th><th>User</th><th>Court</th><th>Date</th><th>Time</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr ng-repeat="b in vm.rejectedBookingsList() | orderBy:'-createdAt'">
+              <td class="mono">{{b.bookingId}}</td><td>{{b.userName}}</td><td>{{b.courtName}}</td><td>{{b.date}}</td><td>{{b.timeLabel}}</td>
+              <td><span class="status-badge" ng-class="vm.statusClass(b.status)">{{b.status}}</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="empty-hint" ng-if="!vm.rejectedBookingsList().length"><i class="fa-solid fa-inbox"></i> No declined or expired booking logs.</div>
+      </div>
+    </section>
+
+    <!-- ============ REPORTS ============ -->
+    <section ng-if="vm.currentView === 'reports'" class="fade-in">
+      <div class="stat-grid">
+        <div class="stat-card"><div class="stat-icon blue"><i class="fa-solid fa-list-check"></i></div><div><h2>{{vm.bookings.length}}</h2><span>Total Bookings</span></div></div>
+        <div class="stat-card"><div class="stat-icon orange"><i class="fa-solid fa-hourglass-half"></i></div><div><h2>{{vm.countStatus('Pending')}}</h2><span>Pending</span></div></div>
+        <div class="stat-card"><div class="stat-icon cyan"><i class="fa-solid fa-thumbs-up"></i></div><div><h2>{{vm.countStatus('Approved')}}</h2><span>Approved</span></div></div>
+        <div class="stat-card"><div class="stat-icon green"><i class="fa-solid fa-circle-check"></i></div><div><h2>{{vm.countStatus('Confirmed')}}</h2><span>Confirmed</span></div></div>
+        <div class="stat-card"><div class="stat-icon red"><i class="fa-solid fa-circle-xmark"></i></div><div><h2>{{vm.countStatus('Rejected')}}</h2><span>Declined</span></div></div>
+        <div class="stat-card"><div class="stat-icon grey"><i class="fa-solid fa-ban"></i></div><div><h2>{{vm.countStatus('Cancelled')}}</h2><span>Cancelled</span></div></div>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-lg-7">
+          <div class="glass-panel">
+            <h6 class="section-heading"><i class="fa-solid fa-chart-column"></i> Revenue Breakdown by Court</h6>
+            <div class="bar-chart">
+              <div class="bar-row" ng-repeat="c in vm.courts">
+                <span class="bar-label">{{c.name}}</span>
+                <div class="bar-track"><div class="bar-fill" style="width:{{vm.revenuePercent(c)}}%"></div></div>
+                <span class="bar-value">₹{{vm.revenueByCourt(c)}}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-5">
+          <div class="glass-panel">
+            <h6 class="section-heading"><i class="fa-solid fa-chart-pie"></i> Reservations Per Court</h6>
+            <div class="donut-legend">
+              <div class="donut-item" ng-repeat="c in vm.courts">
+                <span class="dot" ng-style="{'background': vm.courtColor($index)}"></span>
+                {{c.name}} &mdash; <strong>{{vm.bookingsCountByCourt(c)}} Bookings</strong>
+              </div>
+            </div>
+            <div class="total-revenue-box mt-3">
+              <i class="fa-solid fa-indian-rupee-sign"></i>
+              <div><h3>₹{{vm.totalRevenue()}}</h3><span>Total Revenue Collected</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ MANAGE COURTS ============ -->
+    <section ng-if="vm.currentView === 'manageCourts'" class="fade-in">
+      <div class="glass-panel mb-3">
+        <h6 class="section-heading"><i class="fa-solid fa-plus"></i> {{vm.courtForm.id ? 'Edit Facility Court' : 'Add New Facility Court'}}</h6>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label-sm">Court Name</label>
+            <input type="text" class="form-control" ng-model="vm.courtForm.name" placeholder="e.g. Volleyball Court 1">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label-sm">Capacity (Players)</label>
+            <input type="number" class="form-control" ng-model="vm.courtForm.capacity" min="1">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label-sm">Hourly Rate (₹)</label>
+            <input type="number" class="form-control" ng-model="vm.courtForm.price" min="1">
+          </div>
+          <div class="col-md-8">
+            <label class="form-label-sm">Description</label>
+            <input type="text" class="form-control" ng-model="vm.courtForm.description" placeholder="Court features and amenities">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label-sm">Image URL</label>
+            <input type="text" class="form-control" ng-model="vm.courtForm.image" placeholder="https://...">
+          </div>
+        </div>
+        <div class="booking-actions mt-3">
+          <button class="btn-secondary" ng-if="vm.courtForm.id" ng-click="vm.resetCourtForm()"><i class="fa-solid fa-xmark"></i> Cancel Edit</button>
+          <button class="btn-gradient" ng-click="vm.saveCourt()"><i class="fa-solid fa-floppy-disk"></i> {{vm.courtForm.id ? 'Update Court' : 'Add Court'}}</button>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <table class="sn-table">
+          <thead><tr><th>Court Name</th><th>Capacity</th><th>Price/hr</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>
+            <tr ng-repeat="c in vm.courts">
+              <td><strong>{{c.name}}</strong></td>
+              <td>{{c.capacity}} players</td>
+              <td>₹{{c.price}}</td>
+              <td><span class="status-badge" ng-class="c.enabled ? 'status-confirmed' : 'status-rejected'">{{c.enabled ? 'Enabled' : 'Disabled'}}</span></td>
+              <td class="table-actions">
+                <button class="btn-mini" ng-click="vm.editCourt(c)"><i class="fa-solid fa-pen"></i> Edit</button>
+                <button class="btn-mini" ng-click="vm.toggleCourt(c)"><i class="fa-solid" ng-class="c.enabled ? 'fa-toggle-on' : 'fa-toggle-off'"></i></button>
+                <button class="btn-mini danger" ng-click="vm.deleteCourt(c)"><i class="fa-solid fa-trash"></i></button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ SCHEDULED JOBS ============ -->
+    <section ng-if="vm.currentView === 'scheduledJobs'" class="fade-in">
+      <div class="glass-panel">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+          <h6 class="section-heading m-0"><i class="fa-solid fa-clock-rotate-left"></i> Scheduled Jobs Console</h6>
+          <div class="form-check form-switch custom-cron-switch">
+            <input class="form-check-input" type="checkbox" id="cronToggle" ng-checked="vm.autoCronEnabled" ng-click="vm.toggleAutoCron()">
+            <label class="form-check-label text-muted small fw-semibold" for="cronToggle">
+              <i class="fa-solid fa-rotate-right" ng-class="{'fa-spin text-success': vm.autoCronEnabled}"></i> Auto-Run Cron (15s)
+            </label>
+          </div>
+        </div>
+
+        <div class="job-list">
+          <div class="job-row" ng-repeat="job in vm.scheduledJobs">
+            <div class="job-icon"><i class="fa-solid" ng-class="job.icon"></i></div>
+            <div class="job-info">
+              <strong>{{job.name}}</strong>
+              <span>{{job.description}}</span>
+            </div>
+            <div class="job-meta">
+              <span class="job-schedule">{{job.schedule}}</span>
+              <span class="job-status" ng-class="job.status">{{job.status}}</span>
+            </div>
+            <button class="btn-mini" ng-click="vm.runJob(job)"><i class="fa-solid fa-play"></i> Run Job</button>
+          </div>
+        </div>
+
+        <div class="job-console-header">
+          <span><i class="fa-solid fa-terminal"></i> Live Execution Log</span>
+        </div>
+        <div class="job-console">
+          <div class="console-line" ng-repeat="line in vm.jobLogs track by $index">
+            <span class="console-time">[{{line.time}}]</span> {{line.text}}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ FLOW DESIGNER ============ -->
+    <section ng-if="vm.currentView === 'flowDesigner'" class="fade-in">
+      <div class="glass-panel">
+        <h6 class="section-heading"><i class="fa-solid fa-diagram-project"></i> Booking Approval Workflow Designer</h6>
+        <p class="flow-hint">Select a booking request to view live stage transitions or trigger a step-by-step simulation.</p>
+
+        <div class="d-flex gap-3 align-items-center mb-4 flex-wrap">
+          <select class="form-control flow-select flex-grow-1" ng-model="vm.flowSelectedBooking" ng-options="b.bookingId + ' - ' + b.courtName + ' (' + b.status + ')' for b in vm.bookings track by b.bookingId">
+            <option value="">-- Select a booking to inspect flow --</option>
+          </select>
+          <button class="btn-gradient" ng-disabled="!vm.flowSelectedBooking || vm.flowSimulating" ng-click="vm.runFlowSimulation()">
+            <i class="fa-solid fa-play" ng-class="{'fa-spin': vm.flowSimulating}"></i> Run Live Flow Simulation
+          </button>
+        </div>
+
+        <div class="flow-diagram" ng-if="vm.flowSelectedBooking">
+          <div class="flow-step" ng-repeat="step in vm.flowSteps" ng-class="vm.flowStepClass(step)">
+            <div class="flow-icon"><i class="fa-solid" ng-class="step.icon"></i></div>
+            <span>{{step.label}}</span>
+            <small class="step-desc">{{step.desc}}</small>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- AngularJS 1.8.3 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/angular.js/1.8.3/angular.min.js"></script>
+<!-- App Logic -->
+<script src="app.js"></script>
+</body>
+</html>
